@@ -8,6 +8,7 @@ import type { User } from "@supabase/supabase-js";
 const navLinks = [
   { href: "/", label: "Home" },
   { href: "/resources", label: "Resources" },
+  { href: "/newsletter", label: "Newsletter" },
   { href: "/pricing", label: "Pricing" },
   { href: "/contact", label: "Contact" },
 ];
@@ -16,6 +17,7 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [admin, setAdmin] = useState(false);
 
   useEffect(() => {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -31,6 +33,9 @@ export default function Navbar() {
       setUser(data.user);
       setLoading(false);
     });
+
+    // Only decides whether to show the link; /admin is checked on the server.
+    supabase.rpc("is_admin").then(({ data }) => setAdmin(data === true));
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -75,7 +80,7 @@ export default function Navbar() {
             ) : user ? (
               <div className="flex items-center space-x-4">
                 <span className="text-sm text-stone-500">{displayName}</span>
-                {user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL && (
+                {admin && (
                   <Link
                     href="/admin"
                     className="text-sm font-medium text-stone-700 transition-colors hover:text-stone-950"
@@ -92,10 +97,10 @@ export default function Navbar() {
               </div>
             ) : (
               <Link
-                href="/signup"
+                href="/newsletter"
                 className="rounded-full bg-stone-950 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
               >
-                Join
+                Subscribe
               </Link>
             )}
           </div>
@@ -133,7 +138,7 @@ export default function Navbar() {
                 <div className="mt-2 border-t border-stone-200 px-4 pt-4 text-sm text-stone-500">
                   Signed in as {displayName}
                 </div>
-                {user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL && (
+                {admin && (
                   <Link
                     href="/admin"
                     className="block rounded-2xl px-4 py-2 text-stone-700 transition-colors hover:bg-stone-100"
@@ -151,11 +156,11 @@ export default function Navbar() {
               </>
             ) : (
               <Link
-                href="/signup"
+                href="/newsletter"
                 className="block rounded-2xl bg-stone-950 px-4 py-3 text-center font-medium text-white"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                Join
+                Subscribe
               </Link>
             )}
           </div>

@@ -1,3 +1,5 @@
+> **Out of date.** Follow [README.md](./README.md) for setup. Parts of this file describe removed or unsafe behaviour.
+
 # 📋 MopLX Implementation Checklist
 
 Use this checklist to track your progress from setup to production deployment.

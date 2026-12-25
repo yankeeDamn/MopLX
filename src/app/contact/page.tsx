@@ -92,7 +92,7 @@ export default function ContactPage() {
                 <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
               </svg>
               <span>
-                <strong className="text-stone-950">Post articles</strong> via the <code className="bg-stone-100 px-1.5 py-0.5 rounded text-sm">POST /api/articles</code> endpoint
+                <strong className="text-stone-950">Suggest an article</strong> by email or through GitHub
               </span>
             </li>
             <li className="flex items-start">

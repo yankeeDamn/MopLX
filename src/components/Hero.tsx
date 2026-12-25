@@ -36,10 +36,10 @@ export default function Hero() {
 
           <div className="mt-8 flex flex-wrap gap-4">
             <Link
-              href="/signup"
+              href="/newsletter"
               className="rounded-full bg-stone-950 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
             >
-              Create account
+              Subscribe free
             </Link>
             <Link
               href="/resources"

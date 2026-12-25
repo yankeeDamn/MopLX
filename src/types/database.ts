@@ -1,9 +1,11 @@
+import type { Doc } from "@/lib/content/types";
+
 export type ResourceType = "free" | "paid";
 export type MediaType = "image" | "video";
 export type EventType = "view" | "share" | "click";
-export type AdminRole = "admin" | "editor" | "viewer";
+export type IssueStatus = "draft" | "scheduled" | "sending" | "sent" | "failed";
 
-export interface Resource {
+export type Resource = {
   id: string;
   slug: string;
   title: string;
@@ -12,6 +14,7 @@ export interface Resource {
   type: ResourceType;
   image: string;
   content: string;
+  content_json: Doc | null;
   published_at: string;
   read_time: string;
   price: number | null;
@@ -21,9 +24,9 @@ export interface Resource {
   views: number;
   created_at: string;
   updated_at: string;
-}
+};
 
-export interface Media {
+export type Media = {
   id: string;
   resource_id: string | null;
   url: string;
@@ -31,125 +34,114 @@ export interface Media {
   filename: string;
   size_bytes: number | null;
   mime_type: string | null;
+  alt: string;
+  path: string;
   created_at: string;
-}
+};
 
-export interface AdminUser {
-  id: string;
-  email: string;
-  role: AdminRole;
-  created_at: string;
-}
-
-export interface Analytics {
+export type Analytics = {
   id: string;
   resource_id: string;
   event_type: EventType;
   platform: string | null;
   created_at: string;
-}
+};
 
-export interface ResourceStats {
+export type ResourceStats = {
   views_count: number;
   shares_count: number;
   facebook_shares: number;
   linkedin_shares: number;
   twitter_shares: number;
-}
+};
 
-/** A newsletter subscriber record stored in the `subscribers` table. */
-export interface Subscriber {
+export type Subscriber = {
   id: string;
   email: string;
   unsubscribe_token: string;
+  confirm_token: string;
+  confirm_sent_at: string | null;
   confirmed: boolean;
   subscribed_at: string;
   unsubscribed_at: string | null;
-}
+};
+
+export type Issue = {
+  id: string;
+  slug: string;
+  subject: string;
+  preheader: string;
+  content: Doc;
+  status: IssueStatus;
+  show_on_web: boolean;
+  scheduled_at: string | null;
+  sent_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type IssueVersion = {
+  id: string;
+  issue_id: string;
+  subject: string;
+  content: Doc;
+  created_at: string;
+};
+
+export type IssueSend = {
+  id: string;
+  issue_id: string;
+  subscriber_id: string;
+  batch_no: number;
+  status: "pending" | "sending" | "sent" | "failed" | "skipped";
+  provider_id: string | null;
+  error: string | null;
+  claimed_at: string | null;
+  first_claimed_at: string | null;
+  sent_at: string | null;
+  delivered_at: string | null;
+  opened_at: string | null;
+  clicked_at: string | null;
+  bounced_at: string | null;
+};
+
+export type IssueStats = {
+  total: number;
+  pending: number;
+  sent: number;
+  failed: number;
+  delivered: number;
+  opened: number;
+  clicked: number;
+  bounced: number;
+};
+
+type Table<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
 
 export type Database = {
   public: {
     Tables: {
-      resources: {
-        Row: Resource;
-        Insert: Omit<Resource, "id" | "created_at" | "updated_at"> & {
-          id?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Omit<Resource, "id" | "created_at" | "updated_at">>;
-        Relationships: [];
-      };
-      media: {
-        Row: Media;
-        Insert: Omit<Media, "id" | "created_at"> & {
-          id?: string;
-          created_at?: string;
-        };
-        Update: Partial<Omit<Media, "id" | "created_at">>;
-        Relationships: [
-          {
-            foreignKeyName: "media_resource_id_fkey";
-            columns: ["resource_id"];
-            referencedRelation: "resources";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      admin_users: {
-        Row: AdminUser;
-        Insert: Omit<AdminUser, "id" | "created_at"> & {
-          id?: string;
-          created_at?: string;
-        };
-        Update: Partial<Omit<AdminUser, "id" | "created_at">>;
-        Relationships: [];
-      };
-      analytics: {
-        Row: Analytics;
-        Insert: Omit<Analytics, "id" | "created_at"> & {
-          id?: string;
-          created_at?: string;
-        };
-        Update: Partial<Omit<Analytics, "id" | "created_at">>;
-        Relationships: [
-          {
-            foreignKeyName: "analytics_resource_id_fkey";
-            columns: ["resource_id"];
-            referencedRelation: "resources";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      subscribers: {
-        Row: Subscriber;
-        Insert: Omit<Subscriber, "id" | "subscribed_at" | "unsubscribe_token" | "unsubscribed_at"> & {
-          id?: string;
-          unsubscribe_token?: string;
-          subscribed_at?: string;
-          unsubscribed_at?: string | null;
-        };
-        Update: Partial<Omit<Subscriber, "id" | "subscribed_at">>;
-        Relationships: [];
-      };
+      resources: Table<Resource>;
+      media: Table<Media>;
+      analytics: Table<Analytics>;
+      subscribers: Table<Subscriber>;
+      issues: Table<Issue>;
+      issue_versions: Table<IssueVersion>;
+      issue_sends: Table<IssueSend>;
     };
-    Views: {
-      [_ in never]: never;
-    };
+    Views: { [_ in never]: never };
     Functions: {
-      get_resource_stats: {
-        Args: { resource_uuid: string };
-        Returns: ResourceStats[];
+      is_admin: { Args: Record<string, never>; Returns: boolean };
+      increment_views: { Args: { resource_uuid: string }; Returns: undefined };
+      get_resource_stats: { Args: { resource_uuid: string }; Returns: ResourceStats[] };
+      queue_issue: { Args: { p_issue: string }; Returns: number };
+      claim_issue_batch: {
+        Args: { p_issue: string };
+        Returns: { send_id: string; batch: number; email: string; unsubscribe_token: string }[];
       };
+      issue_stats: { Args: { p_issue: string }; Returns: IssueStats[] };
     };
-    Enums: {
-      resource_type: ResourceType;
-      media_type: MediaType;
-      event_type: EventType;
-      admin_role: AdminRole;
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
   };
 };

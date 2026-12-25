@@ -1,3 +1,5 @@
+> **Out of date.** Follow [README.md](./README.md) for setup. Parts of this file describe removed or unsafe behaviour.
+
 # 🚀 MopLX Quick Start Guide
 
 Get your newsletter platform up and running in **under 30 minutes**!

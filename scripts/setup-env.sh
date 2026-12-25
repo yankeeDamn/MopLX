@@ -85,18 +85,6 @@ update_env "SUPABASE_SERVICE_ROLE_KEY" \
     "Your Supabase service_role key (click 'Reveal' in dashboard)" \
     "your-service-role-key-here"
 
-# Admin Configuration
-echo "👤 ADMIN CONFIGURATION"
-echo ""
-
-update_env "NEXT_PUBLIC_ADMIN_EMAIL" \
-    "Email address that will have admin access" \
-    "your-email@example.com"
-
-update_env "ADMIN_EMAIL" \
-    "Same admin email (required for server-side checks)" \
-    "your-email@example.com"
-
 # App URL
 echo "🌐 APP URL"
 echo ""
@@ -122,24 +110,13 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
         ""
 fi
 
-# Optional: API Security
-echo "🔐 API SECURITY (Optional but recommended for production)"
-echo ""
-
-read -p "Do you want to generate an API secret key? (y/N): " -n 1 -r
-echo
-if [[ $REPLY =~ ^[Yy]$ ]]; then
-    if command -v openssl &> /dev/null; then
-        api_key=$(openssl rand -base64 32)
-        if [[ "$OSTYPE" == "darwin"* ]]; then
-            sed -i '' "s|^# API_SECRET_KEY=.*|API_SECRET_KEY=${api_key}|" .env.local
-        else
-            sed -i "s|^# API_SECRET_KEY=.*|API_SECRET_KEY=${api_key}|" .env.local
-        fi
-        echo "✅ Generated and set API_SECRET_KEY"
-    else
-        echo "⚠️  openssl not found. Generate manually with: openssl rand -base64 32"
-    fi
+# Protects the scheduled-send endpoint
+if command -v openssl &> /dev/null; then
+    secret=$(openssl rand -hex 32)
+    sed -i.bak "s|^CRON_SECRET=.*|CRON_SECRET=${secret}|" .env.local && rm -f .env.local.bak
+    echo "✅ Generated CRON_SECRET"
+else
+    echo "⚠️  openssl not found. Set CRON_SECRET to a long random value."
 fi
 
 echo ""
@@ -149,17 +126,6 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo ""
 echo "📁 Configuration saved to: .env.local"
 echo ""
-echo "Next steps:"
-echo "1. Review .env.local and update any missing values"
-echo "2. Make sure Supabase database schema is applied (see QUICKSTART.md)"
-echo "3. Create storage buckets in Supabase (images & videos)"
-echo "4. Run: npm install"
-echo "5. Run: npm run dev"
-echo "6. Access admin at: http://localhost:3000/admin"
-echo ""
-echo "📚 For detailed setup instructions, see:"
-echo "   - QUICKSTART.md (fastest path)"
-echo "   - SETUP_GUIDE.md (detailed guide)"
-echo "   - DEPLOYMENT.md (production deployment)"
+echo "Next: follow the Setup section in README.md"
 echo ""
 echo "🚀 Happy coding!"

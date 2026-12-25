@@ -49,3 +49,10 @@ export function createSupabaseAdminClient() {
     { auth: { autoRefreshToken: false, persistSession: false } }
   );
 }
+
+/** True when the signed-in user is listed in `admin_users`. Fails closed. */
+export async function isAdmin(): Promise<boolean> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("is_admin");
+  return !error && data === true;
+}

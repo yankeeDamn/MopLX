@@ -1,3 +1,5 @@
+> **Out of date.** Follow [README.md](./README.md) for setup. Parts of this file describe removed or unsafe behaviour.
+
 # MopLX Setup Guide - Quick Start
 
 This guide will help you set up the MopLX newsletter platform with all the new admin dashboard features in under 15 minutes.

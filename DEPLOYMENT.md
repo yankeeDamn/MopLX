@@ -1,3 +1,5 @@
+> **Out of date.** Follow [README.md](./README.md) for setup. Parts of this file describe removed or unsafe behaviour.
+
 # 🚀 MopLX Production Deployment Guide
 
 Complete guide to deploy your newsletter platform to production.

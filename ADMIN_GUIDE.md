@@ -1,3 +1,5 @@
+> **Out of date.** Follow [README.md](./README.md) for setup. Parts of this file describe removed or unsafe behaviour.
+
 # MopLX Admin Dashboard - Complete Guide
 
 This guide covers all the new features added to the MopLX admin dashboard, including media management, analytics tracking, social media sharing, and more.
