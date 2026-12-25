@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import type { Resource, ResourceStats, Database } from "@/types/database";
-import { useRouter } from "next/navigation";
-import MediaUploader from "@/components/MediaUploader";
+import type { Resource, ResourceStats } from "@/types/database";
+import Editor, { markdownToHtml } from "@/components/editor/Editor";
+import MediaLibrary from "@/components/editor/MediaLibrary";
+import Modal from "@/components/editor/Modal";
+import ArticleBody from "@/components/ArticleBody";
+import type { Doc } from "@/lib/content/types";
 import ShareButtons from "@/components/ShareButtons";
 
 // ─── Types ────────────────────────────────────────────────────
@@ -16,6 +19,7 @@ type FormData = {
   type: "free" | "paid";
   image: string;
   content: string;
+  content_json: Doc | null;
   published_at: string;
   read_time: string;
   price: string;
@@ -31,6 +35,7 @@ const EMPTY_FORM: FormData = {
   type: "free",
   image: "",
   content: "",
+  content_json: null,
   published_at: new Date().toISOString().split("T")[0],
   read_time: "5 min read",
   price: "",
@@ -43,12 +48,10 @@ type FilterType = "all" | "free" | "paid" | "published" | "draft";
 
 // ─── Enhanced Admin Dashboard ─────────────────────────────────
 export default function EnhancedAdminDashboard() {
-  const router = useRouter();
   const supabase = createSupabaseBrowserClient();
 
   // State
   const [resources, setResources] = useState<Resource[]>([]);
-  const [filteredResources, setFilteredResources] = useState<Resource[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<Resource | null>(null);
@@ -61,17 +64,8 @@ export default function EnhancedAdminDashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedResources, setSelectedResources] = useState<Set<string>>(new Set());
   const [showPreview, setShowPreview] = useState(false);
+  const [pickCover, setPickCover] = useState(false);
   const [analytics, setAnalytics] = useState<Record<string, ResourceStats>>({});
-
-  // Auth gate
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL;
-      if (!data.user || (adminEmail && data.user.email !== adminEmail)) {
-        router.replace("/signin?error=unauthorized");
-      }
-    });
-  }, [router, supabase]);
 
   // Fetch resources
   const fetchResources = useCallback(async () => {
@@ -82,7 +76,6 @@ export default function EnhancedAdminDashboard() {
       .order("published_at", { ascending: false });
     if (!error) {
       setResources((data ?? []) as Resource[]);
-      setFilteredResources((data ?? []) as Resource[]);
     }
     setLoading(false);
   }, [supabase]);
@@ -113,17 +106,19 @@ export default function EnhancedAdminDashboard() {
   }, [resources, viewMode]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchResources();
   }, [fetchResources]);
 
   useEffect(() => {
     if (viewMode === "analytics") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchAnalytics();
     }
   }, [viewMode, fetchAnalytics]);
 
   // Filter and search
-  useEffect(() => {
+  const filteredResources = useMemo(() => {
     let filtered = [...resources];
 
     // Apply type filter
@@ -149,7 +144,7 @@ export default function EnhancedAdminDashboard() {
       );
     }
 
-    setFilteredResources(filtered);
+    return filtered;
   }, [resources, filterType, searchQuery]);
 
   // Form handlers
@@ -171,6 +166,7 @@ export default function EnhancedAdminDashboard() {
       type: r.type,
       image: r.image,
       content: r.content,
+      content_json: r.content_json,
       published_at: r.published_at,
       read_time: r.read_time,
       price: r.price != null ? String(r.price) : "",
@@ -190,7 +186,7 @@ export default function EnhancedAdminDashboard() {
     setShowPreview(false);
   }
 
-  function change(field: keyof FormData, value: string | boolean) {
+  function change(field: keyof FormData, value: string | boolean | Doc) {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
@@ -200,7 +196,13 @@ export default function EnhancedAdminDashboard() {
     setSaving(true);
     setFeedback(null);
 
-    const payload: Database['public']['Tables']['resources']['Update'] = {
+    const hasBody = form.content_json ? Boolean(form.content_json.content?.length) : Boolean(form.content.trim());
+    if (!hasBody) {
+      setSaving(false);
+      setFeedback({ type: "error", msg: "Write some content first." });
+      return;
+    }
+    const payload = {
       slug: form.slug.trim(),
       title: form.title.trim(),
       description: form.description.trim(),
@@ -208,44 +210,16 @@ export default function EnhancedAdminDashboard() {
       type: form.type,
       image: form.image.trim(),
       content: form.content,
+      content_json: form.content_json,
       published_at: form.published_at,
       read_time: form.read_time.trim(),
       price: form.type === "paid" && form.price ? Number(form.price) : null,
       is_published: form.is_published,
       featured: form.featured,
     };
-
-    let error;
-    if (editing) {
-      const { error: updateError } = await supabase
-        .from("resources")
-        // @ts-ignore - Known issue with Supabase SSR client type inference
-        .update(payload)
-        .eq("id", editing.id);
-      error = updateError;
-    } else {
-      const insertPayload: Database['public']['Tables']['resources']['Insert'] = {
-        slug: form.slug.trim(),
-        title: form.title.trim(),
-        description: form.description.trim(),
-        category: form.category.trim(),
-        type: form.type,
-        image: form.image.trim(),
-        content: form.content,
-        published_at: form.published_at,
-        read_time: form.read_time.trim(),
-        price: form.type === "paid" && form.price ? Number(form.price) : null,
-        is_published: form.is_published,
-        featured: form.featured,
-        author_email: null,
-        views: 0,
-      };
-      const { error: insertError } = await supabase
-        .from("resources")
-        // @ts-ignore - Known issue with Supabase SSR client type inference
-        .insert(insertPayload);
-      error = insertError;
-    }
+    const { error } = editing
+      ? await supabase.from("resources").update(payload).eq("id", editing.id)
+      : await supabase.from("resources").insert(payload);
 
     setSaving(false);
 
@@ -291,7 +265,6 @@ export default function EnhancedAdminDashboard() {
   async function bulkPublish() {
     const ids = Array.from(selectedResources);
     for (const id of ids) {
-      // @ts-ignore - Known issue with Supabase SSR client type inference
       await supabase.from("resources").update({ is_published: true }).eq("id", id);
     }
     setSelectedResources(new Set());
@@ -301,7 +274,6 @@ export default function EnhancedAdminDashboard() {
   async function bulkUnpublish() {
     const ids = Array.from(selectedResources);
     for (const id of ids) {
-      // @ts-ignore - Known issue with Supabase SSR client type inference
       await supabase.from("resources").update({ is_published: false }).eq("id", id);
     }
     setSelectedResources(new Set());
@@ -317,12 +289,6 @@ export default function EnhancedAdminDashboard() {
     }
     setSelectedResources(new Set());
     await fetchResources();
-  }
-
-  // Media upload handler
-  function handleMediaUpload(media: { id: string; url: string; type: string }) {
-    change("image", media.url);
-    setFeedback({ type: "success", msg: "Media uploaded! URL copied to image field." });
   }
 
   // ─── Render ───────────────────────────────────────────────────
@@ -491,8 +457,8 @@ export default function EnhancedAdminDashboard() {
               </button>
             </div>
 
-            {!showPreview ? (
-              <form onSubmit={handleSave} className="space-y-5">
+            {showPreview && <PreviewMode form={form} />}
+              <form onSubmit={handleSave} className="space-y-5" hidden={showPreview}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <Field label="Title *" htmlFor="title">
                     <input
@@ -580,12 +546,10 @@ export default function EnhancedAdminDashboard() {
                       className={inputClass}
                       placeholder="/images/kubernetes.svg"
                     />
-                    <MediaUploader
-                      onUploadSuccess={handleMediaUpload}
-                      buttonText="Upload Image"
-                      accept="image/*"
-                      maxSizeMB={10}
-                    />
+                    <button type="button" onClick={() => setPickCover(true)} className="rounded-lg bg-stone-950 px-4 py-2 text-sm font-medium text-white">
+                      Upload or choose image
+                    </button>
+                    {form.image && <img src={form.image} alt="Cover preview" className="max-h-40 rounded-lg" />}
                   </div>
                 </Field>
 
@@ -627,17 +591,14 @@ export default function EnhancedAdminDashboard() {
                   />
                 </Field>
 
-                <Field label="Content (Markdown) *" htmlFor="content">
-                  <textarea
-                    id="content"
-                    required
-                    rows={14}
-                    value={form.content}
-                    onChange={(e) => change("content", e.target.value)}
-                    className={`${inputClass} font-mono text-sm`}
-                    placeholder="## Introduction&#10;&#10;Write your markdown content here..."
+                <div>
+                  <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Content *</p>
+                  <Editor
+                    key={editing?.id ?? "new"}
+                    initial={form.content_json ?? markdownToHtml(form.content)}
+                    onChange={(doc) => change("content_json", doc)}
                   />
-                </Field>
+                </div>
 
                 {feedback && (
                   <div
@@ -668,8 +629,10 @@ export default function EnhancedAdminDashboard() {
                   </button>
                 </div>
               </form>
-            ) : (
-              <PreviewMode form={form} />
+            {pickCover && (
+              <Modal title="Choose a cover image" onClose={() => setPickCover(false)}>
+                <MediaLibrary only="image" onPick={(m) => { change("image", m.url); setPickCover(false); }} />
+              </Modal>
             )}
           </div>
         )}
@@ -1005,7 +968,7 @@ function PreviewMode({ form }: { form: FormData }) {
         <span className="px-3 py-1 bg-gray-100 dark:bg-gray-700 rounded-full text-sm">{form.read_time}</span>
       </div>
       {form.image && <img src={form.image} alt={form.title} className="w-full rounded-lg" />}
-      <div className="whitespace-pre-wrap">{form.content || "No content yet"}</div>
+      <ArticleBody doc={form.content_json} markdown={form.content} />
     </div>
   );
 }

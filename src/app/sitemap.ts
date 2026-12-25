@@ -1,22 +1,17 @@
 import type { MetadataRoute } from "next";
-import { resources } from "@/lib/resources";
+import { listIssues, listResources } from "@/lib/public-content";
+
+export const dynamic = "force-dynamic";
 
 const baseUrl =
   process.env.NEXT_PUBLIC_BASE_URL ||
   (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://mop-lx.vercel.app");
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const staticPages: MetadataRoute.Sitemap = [
-    { url: baseUrl, lastModified: new Date() },
-    { url: `${baseUrl}/resources`, lastModified: new Date() },
-    { url: `${baseUrl}/pricing`, lastModified: new Date() },
-    { url: `${baseUrl}/contact`, lastModified: new Date() },
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [resources, issues] = await Promise.all([listResources(), listIssues()]);
+  return [
+    ...["", "/resources", "/newsletter", "/pricing", "/contact"].map((p) => ({ url: `${baseUrl}${p}` })),
+    ...resources.map((r) => ({ url: `${baseUrl}/resources/${r.slug}`, lastModified: new Date(r.updated_at) })),
+    ...issues.map((i) => ({ url: `${baseUrl}/newsletter/${i.slug}` })),
   ];
-
-  const resourcePages: MetadataRoute.Sitemap = resources.map((r) => ({
-    url: `${baseUrl}/resources/${r.slug}`,
-    lastModified: new Date(r.publishedAt),
-  }));
-
-  return [...staticPages, ...resourcePages];
 }

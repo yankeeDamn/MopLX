@@ -1,23 +1,7 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import ResourceCard from "@/components/ResourceCard";
 import Link from "next/link";
 import type { Metadata } from "next";
-import type { Resource } from "@/types/database";
-import { resources as fallbackResources } from "@/lib/resources";
-
-// Extended type to handle both Supabase and fallback resource formats
-type ResourceWithFallback = Resource | {
-  slug: string;
-  title: string;
-  description: string;
-  category: string;
-  type: "free" | "paid";
-  image: string;
-  content: string;
-  publishedAt: string;
-  readTime: string;
-  price?: number;
-};
+import { listResources } from "@/lib/public-content";
 
 export const dynamic = "force-dynamic";
 
@@ -34,33 +18,7 @@ export default async function ResourcesPage({
 }) {
   const { category: activeCategory } = await searchParams;
 
-  let resources: ResourceWithFallback[];
-
-  // Try to fetch from Supabase first
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    try {
-      const supabase = await createSupabaseServerClient();
-      const { data: allResources, error } = await supabase
-        .from("resources")
-        .select("*")
-        .order("published_at", { ascending: false });
-
-      if (!error && allResources) {
-        resources = (allResources as Resource[]).map(r => ({
-          ...r,
-          publishedAt: r.published_at, // Convert snake_case to camelCase for compatibility
-          readTime: r.read_time,
-        }));
-      } else {
-        resources = fallbackResources;
-      }
-    } catch (error) {
-      console.error("Supabase error, falling back to static resources:", error);
-      resources = fallbackResources;
-    }
-  } else {
-    resources = fallbackResources;
-  }
+  const resources = await listResources();
 
   // Extract unique categories
   const categories = Array.from(new Set(resources.map((r) => r.category))).sort();

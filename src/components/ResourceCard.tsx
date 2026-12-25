@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Resource } from "@/types/database";
 
 type ResourceCardResource = Pick<Resource, "slug" | "title" | "description" | "category" | "type"> & {
+  image?: string;
   read_time?: string;
   readTime?: string;
   price?: number | null;
@@ -18,9 +19,12 @@ export default function ResourceCard({ resource }: ResourceCardProps) {
   return (
     <article className="group bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
       <div className="h-48 bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-900/30 dark:to-purple-900/30 flex items-center justify-center relative">
-        <div className="text-4xl font-bold text-indigo-300 dark:text-indigo-600">
-          {resource.category}
-        </div>
+        {resource.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={resource.image} alt="" loading="lazy" className="h-full w-full object-cover" />
+        ) : (
+          <div className="text-4xl font-bold text-indigo-300 dark:text-indigo-600">{resource.category}</div>
+        )}
         {resource.type === "paid" && (
           <span className="absolute top-3 right-3 bg-amber-500 text-white text-xs font-bold px-2 py-1 rounded-full">
             PRO

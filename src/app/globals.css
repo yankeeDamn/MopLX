@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 
 :root {
   --background: #ffffff;
@@ -17,20 +18,6 @@
   --color-foreground: var(--foreground);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --primary: #818cf8;
-    --primary-dark: #6366f1;
-    --secondary: #fbbf24;
-    --accent: #34d399;
-    --muted: #1f2937;
-    --muted-foreground: #9ca3af;
-    --border: #374151;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
@@ -42,3 +29,15 @@ body {
     text-wrap: balance;
   }
 }
+
+/* Animated workflows: the checkbox pauses every animation in the figure. */
+.article video { width: 100%; }
+.wf-pause { position: absolute; opacity: 0; }
+.wf-toggle { display: inline-block; cursor: pointer; font-size: 0.8rem; text-decoration: underline; }
+.wf-pause:focus-visible + .wf-toggle { outline: 2px solid #d97706; }
+.wf-pause:checked ~ svg * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .wf svg * { animation: none !important; }
+  .wf svg .flow, .wf-toggle { display: none; }
+}
+@custom-variant dark (&:where(.dark, .dark *));

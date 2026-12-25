@@ -1,3 +1,5 @@
+> **Out of date.** Follow [README.md](./README.md) for setup. Parts of this file describe removed or unsafe behaviour.
+
 # MopLX Enhanced Admin Dashboard - Implementation Summary
 
 ## Overview
